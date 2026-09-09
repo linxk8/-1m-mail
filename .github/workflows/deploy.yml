@@ -33,7 +33,15 @@ jobs:
             OUT=$(npx wrangler d1 create de5_mailhub 2>&1 || true)
             ID=$(echo "$OUT" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1 || true)
             if [ -z "$ID" ]; then
-              ID=$(npx wrangler d1 list --json 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(next((x['uuid'] for x in d if x['name']=='de5_mailhub'), ''))" || true)
+             LIST_OUTPUT=$(npx wrangler d1 list --json 2>/dev/null || echo "")
+if [ -n "$LIST_OUTPUT" ] && echo "$LIST_OUTPUT" | grep -q "^\\["; then
+  ID=$(echo "$LIST_OUTPUT" | python3 -c "import sys,json; 
+try:
+    d=json.load(sys.stdin)
+    print(next((x['uuid'] for x in d if x['name']=='de5_mailhub'), ''))
+except (json.JSONDecodeError, ValueError, KeyError):
+    print('')" 2>/dev/null || true)
+fi
             fi
             if [ -n "$ID" ]; then
               sed -i "s/REPLACE_WITH_YOUR_D1_DATABASE_ID/$ID/" wrangler.toml
